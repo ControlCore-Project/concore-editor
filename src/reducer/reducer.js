@@ -46,6 +46,7 @@ const reducer = (state, action) => {
                 Children: NodeDetails,
                 defaultStyle: action.style,
                 defaultLabel: action.label,
+                defaultSummary: action.summary || '',
                 labelAllowed: action.labelAllowed,
                 cb: action.cb,
             },

@@ -7,6 +7,7 @@ const builder = (G) => {
     const nodes = G.nodes.map((node) => (nodeML({
         label: node.label,
         id: node.id,
+        summary: node.summary,
         posX: node.position.x,
         posY: node.position.y,
         ...node.style,

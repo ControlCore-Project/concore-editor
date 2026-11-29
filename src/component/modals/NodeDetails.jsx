@@ -18,6 +18,9 @@ const NodeDetails = ({
     const indexOfFile = [];
     indexOfFile.push(0);
 
+    const currentLabel = String(data.label || '');
+    const currentSummary = String(data.summary || '');
+
     const setStyle = (prop) => {
         setData({ ...data, style: { ...data.style, ...prop } });
     };
@@ -42,7 +45,7 @@ const NodeDetails = ({
     }, [state.fileState]);
 
     useEffect(() => {
-        if (!widthSet) {
+        if (!widthSet && textRef.current) {
             setStyle({
                 width: Math.max(data.style.width, Math.min(500, textRef.current.offsetWidth + 20)),
             });
@@ -50,8 +53,8 @@ const NodeDetails = ({
     }, [!widthSet && data.label]);
 
     useEffect(() => {
-        setLabelName(data.label.split(':')[0]);
-    }, [data.label]);
+        setLabelName(currentLabel.split(':')[0]);
+    }, [currentLabel]);
 
     return (
         <div className="nodeform" onSubmit={submit}>
@@ -63,8 +66,7 @@ const NodeDetails = ({
                         borderRadius: data.style.shape === 'ellipse' ? '100%' : 0,
                     }}
                 >
-                    <span ref={textRef}>{labelAllowed ? data.label : ''}</span>
-
+                    <span ref={textRef}>{labelAllowed ? currentLabel : ''}</span>
                 </div>
             </div>
             <div className="form" style={{ padding: 20 }}>
@@ -105,7 +107,7 @@ const NodeDetails = ({
                             required
                             label="Node Label"
                             placeholder="Enter Node Label"
-                            value={data.label.split(':')[0]}
+                            value={currentLabel.split(':')[0]}
                             onChange={(e) => {
                                 if (e.target.value.slice(-1) !== ':') {
                                     setLabelName(`${e.target.value}:`);
@@ -122,9 +124,15 @@ const NodeDetails = ({
                             type="text"
                             label="Node Label file"
                             placeholder="Select file"
-                            value={data.label.split(':')[1]}
+                            value={currentLabel.split(':')[1] || ''}
                             onChange={(e) => {
-                                setLabelFile(e.target.value.split('/').pop().split('   DESC: ')[0]);
+                                const selectedFile = e.target.value
+                                    .split('/')
+                                    .pop()
+                                    .split('   DESC: ')[0];
+
+                                setLabelFile(selectedFile);
+
                                 if (labelName) {
                                     let lname = labelName;
                                     if (labelName.slice(-1) !== ':') {
@@ -133,14 +141,12 @@ const NodeDetails = ({
                                     }
                                     setData({
                                         ...data,
-                                        // eslint-disable-next-line max-len
-                                        label: lname + e.target.value.split('/').pop().split('   DESC: ')[0],
+                                        label: lname + selectedFile,
                                     });
                                 } else {
                                     setData({
                                         ...data,
-                                        // eslint-disable-next-line max-len
-                                        label: `:${e.target.value.split('/').pop().split('   DESC: ')[0]}`,
+                                        label: `:${selectedFile}`,
                                     });
                                 }
                             }}
@@ -149,7 +155,6 @@ const NodeDetails = ({
                         <datalist id="files">
                             {
                                 localStorageManager.getFileList()
-                                    // eslint-disable-next-line max-len, prefer-arrow-callback
                                     ? state.fileState
                                         .map((item) => {
                                             const list = [];
@@ -161,11 +166,15 @@ const NodeDetails = ({
                                             if (item.key.toString().split('/').length > 2) {
                                                 return null;
                                             }
-                                            // eslint-disable-next-line max-len
-                                            if ((acceptedTypes.some((substring) => item.key.toString().includes(substring)))) {
-                                                const fileName = item.key.toString().split('.')[0].concat('.md');
-                                                // eslint-disable-next-line max-len
-                                                const matchingFile = mdList.find((ele) => ele.key.toString() === fileName);
+                                            if (acceptedTypes.some(
+                                                (substring) => item.key.toString().includes(substring),
+                                            )) {
+                                                const fileName = item.key.toString()
+                                                    .split('.')[0]
+                                                    .concat('.md');
+                                                const matchingFile = mdList.find(
+                                                    (ele) => ele.key.toString() === fileName,
+                                                );
                                                 if (mdCont.get(matchingFile)) {
                                                     list.push(item.key.toString().concat(mdCont.get(matchingFile)));
                                                 } else {
@@ -190,6 +199,23 @@ const NodeDetails = ({
                         </datalist>
                     </>
                 ) : ''}
+
+                {labelAllowed ? (
+                    <>
+                        <div className="nodeSummaryLabel">Summary</div>
+                        <textarea
+                            className="nodeSummary"
+                            placeholder="Enter a short summary of this node"
+                            rows={4}
+                            value={currentSummary}
+                            onChange={(e) => setData({
+                                ...data,
+                                summary: e.target.value,
+                            })}
+                        />
+                    </>
+                ) : ''}
+
                 {/* <div> Width</div>
                 <input
                     type="number"

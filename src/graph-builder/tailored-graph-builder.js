@@ -135,7 +135,14 @@ class TailoredGraph extends CoreGraph {
         const junctionNode = this.getById(id).source();
         if (shouldUpdateLabel) this.updateData(junctionNode.data('id'), 'edgeLabel', label, 0);
         this.updateData(junctionNode.data('id'), 'edgeStyle', style, 0);
-        this.updateNode(junctionNode.data('id'), { backgroundColor: style.backgroundColor }, '', false, 0);
+        this.updateNode(
+            junctionNode.data('id'),
+            { backgroundColor: style.backgroundColor },
+            '',
+            false,
+            junctionNode.data('summary') || '',
+            0,
+        );
 
         junctionNode
             .outgoers('edge')

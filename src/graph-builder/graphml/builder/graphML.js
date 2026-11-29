@@ -23,6 +23,14 @@ const graphML = ({
           'yfiles.type': 'edgegraphics',
         },
       },
+      {
+        $: {
+          for: 'node',
+          id: 'd11',
+          'attr.name': 'summary',
+          'attr.type': 'string',
+        },
+      },
     ],
     graph: [
       {

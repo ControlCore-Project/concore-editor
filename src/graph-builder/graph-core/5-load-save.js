@@ -130,11 +130,13 @@ class GraphLoadSave extends GraphUndoRedo {
             fileHandle: null,
             authorName: this.authorName,
         };
+
         this.cy.nodes().forEach((node) => {
             if (this.shouldNodeBeSaved(node.id())) {
                 const all = node.json();
                 const nodeJson = {
                     label: all.data.label,
+                    summary: all.data.summary || '',
                     id: all.data.id,
                     position: all.position,
                     style: {},
@@ -143,18 +145,22 @@ class GraphLoadSave extends GraphUndoRedo {
                 graph.nodes.push(nodeJson);
             }
         });
+
         this.cy.edges().forEach((edge) => {
             if (this.shouldEdgeBeSaved(edge.id())) {
                 const edgeJson = edge.json().data;
                 edgeJson.source = this.getRealSourceId(edge.source().id());
                 edgeJson.style = this.getStyle(edge.id());
                 edgeJson.bendData.bendPoint = BendingDistanceWeight.getCoordinate(
-                    edgeJson.bendData.bendWeight, edgeJson.bendData.bendDistance,
-                    edge.source().position(), edge.target().position(),
+                    edgeJson.bendData.bendWeight,
+                    edgeJson.bendData.bendDistance,
+                    edge.source().position(),
+                    edge.target().position(),
                 );
                 graph.edges.push(edgeJson);
             }
         });
+
         graph.actionHistory = this.actionArr.map(({
             tid, inverse, equivalent, hash,
         }) => ({
@@ -163,6 +169,7 @@ class GraphLoadSave extends GraphUndoRedo {
             equivalent: GraphLoadSave.stringifyAction(equivalent),
             hash,
         }));
+
         return graph;
     }
 
@@ -174,6 +181,7 @@ class GraphLoadSave extends GraphUndoRedo {
         const str = graphmlBuilder(this.jsonifyGraph());
         const bytes = new TextEncoder().encode(str);
         const blob = new Blob([bytes], { type: 'application/json;charset=utf-8' });
+
         if ('showSaveFilePicker' in window) {
             const options = {
                 types: [
@@ -185,6 +193,7 @@ class GraphLoadSave extends GraphUndoRedo {
                     },
                 ],
             };
+
             try {
                 const handle = await window.showSaveFilePicker(options);
                 const stream = await handle.createWritable();
@@ -219,6 +228,7 @@ class GraphLoadSave extends GraphUndoRedo {
             toast.info('Switch to Edge/Chrome!');
             return;
         }
+
         const str = graphmlBuilder(this.jsonifyGraph());
         const bytes = new TextEncoder().encode(str);
         const blob = new Blob([bytes], { type: 'application/json;charset=utf-8' });
@@ -232,6 +242,7 @@ class GraphLoadSave extends GraphUndoRedo {
                 },
             ],
         };
+
         try {
             const handle = await window.showSaveFilePicker(options);
             this.dispatcher({
@@ -259,11 +270,25 @@ class GraphLoadSave extends GraphUndoRedo {
 
     loadJson(content) {
         content.nodes.forEach((node) => {
-            this.addNode(node.label, node.style, 'ordin', node.position, {}, node.id, 0);
+            this.addNode(
+                node.label,
+                node.style,
+                'ordin',
+                node.position,
+                { summary: node.summary || '' },
+                node.id,
+                0,
+            );
         });
+
         content.edges.forEach((edge) => {
-            this.addEdge({ ...edge, sourceID: edge.source, targetID: edge.target }, 0);
+            this.addEdge({
+                ...edge,
+                sourceID: edge.source,
+                targetID: edge.target,
+            }, 0);
         });
+
         if (content.actionHistory && content.actionHistory.length) {
             content.actionHistory.forEach(({
                 inverse, equivalent, tid,
@@ -275,6 +300,7 @@ class GraphLoadSave extends GraphUndoRedo {
                 );
             });
         }
+
         this.setProjectName(content.projectName);
         this.setServerID(this.serverID || content.serverID);
         this.setProjectAuthor(content.authorName);
@@ -304,6 +330,7 @@ class GraphLoadSave extends GraphUndoRedo {
         const graphContent = localStorageManager.get(this.id);
         if (!graphContent) return false;
         this.loadJson(graphContent);
+
         // If loaded from localStorage, assume UNSAVED unless actions are 0.
         // Actually, loadJson sets curActionIndex based on history.
         // If we want to support recovering unsaved work, we should leave lastSavedActionIndex as 0 (unless graph is empty and curActionIndex is 0).

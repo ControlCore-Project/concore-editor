@@ -140,17 +140,37 @@ class GraphComponent extends GraphCanvas {
         return this.getById(id).data('label') || this.getById(id).data('label');
     }
 
-    updateNode(id, style, label, shouldUpdateLabel, tid = this.getTid()) {
+    updateNode(
+        id,
+        style,
+        label,
+        shouldUpdateLabel,
+        summary = this.getById(id).data('summary') || '',
+        tid = this.getTid(),
+    ) {
+        const previousSummary = this.getById(id).data('summary') || '';
+
         this.addAction(
             {
                 actionName: GA.UPDATE_NODE,
-                parameters: [id, this.getStyle(id), this.getById(id).data('label'), shouldUpdateLabel],
+                parameters: [
+                    id,
+                    this.getStyle(id),
+                    this.getById(id).data('label'),
+                    shouldUpdateLabel,
+                    previousSummary,
+                ],
             },
-            { actionName: GA.UPDATE_NODE, parameters: [id, style, label, shouldUpdateLabel] },
+            {
+                actionName: GA.UPDATE_NODE,
+                parameters: [id, style, label, shouldUpdateLabel, summary],
+            },
             tid,
         );
+
         if (shouldUpdateLabel) this.getById(id).data('label', label);
         this.getById(id).data('style', style);
+        this.getById(id).data('summary', summary);
     }
 
     updateEdge(id, style, label, shouldUpdateLabel, tid = this.getTid()) {
@@ -271,6 +291,7 @@ class GraphComponent extends GraphCanvas {
         const selected = this.cy.$('node[type="ordin"]:selected');
         return selected.map((node) => ({
             label: node.data('label'),
+            summary: node.data('summary') || '',
             style: this.getStyle(node.id()),
             position: { ...node.position() },
         }));
@@ -285,7 +306,7 @@ class GraphComponent extends GraphCanvas {
                 node.style,
                 'ordin',
                 { x: node.position.x + 20, y: node.position.y + 20 },
-                {},
+                { summary: node.summary || '' },
                 undefined,
                 tid,
             );

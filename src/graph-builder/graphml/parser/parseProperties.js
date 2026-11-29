@@ -7,8 +7,15 @@ const mapByDefault = (x, arr, def) => {
 
 const parseNode = (node) => {
     const p = new PropFromArr(node).parseProps('data.y:ShapeNode', 2);
+
+    const nodeData = Array.isArray(node.data) ? node.data : [node.data];
+    const summaryData = nodeData.find(
+        (entry) => entry && entry.$ && entry.$.key === 'd11',
+    );
+
     return {
         label: p.parseProps('y:NodeLabel._') || p.parseProps('y:NodeLabel'),
+        summary: summaryData && summaryData._ ? summaryData._ : '',
         id: new PropFromArr(node).parseProps('$.id'),
         position: {
             x: parseFloat(p.parseProps('y:Geometry.$.x')),
@@ -48,7 +55,6 @@ const parseActionHistory = (grahML) => grahML.parseProps('graphml.graph.actionHi
     .map(({
         equivalent, inverse, tid,
     }) => ({
-
         equivalent: parseActionML(equivalent[0]),
         inverse: parseActionML(inverse[0]),
         tid: tid[0],

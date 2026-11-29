@@ -1,5 +1,5 @@
 const nodeML = ({
-  label, id, posX, posY, width, height, opacity, shape, backgroundColor, borderColor, borderWidth,
+  label, id, summary, posX, posY, width, height, opacity, shape, backgroundColor, borderColor, borderWidth,
 }) => ({
   $: {
     id,
@@ -47,6 +47,12 @@ const nodeML = ({
           ],
         },
       ],
+    },
+    {
+      $: {
+        key: 'd11',
+      },
+      _: summary || '',
     },
   ],
 });

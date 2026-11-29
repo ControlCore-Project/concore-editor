@@ -22,6 +22,20 @@ class CoreGraph {
 
     cy;
 
+    container;
+
+    quickViewElement = null;
+
+    quickViewTitle = null;
+
+    quickViewContent = null;
+
+    quickViewNode = null;
+
+    quickViewPinned = false;
+
+    originalContainerPosition = '';
+
     bendNode;
 
     darkMode = false;
@@ -45,10 +59,19 @@ class CoreGraph {
             gridGuide(cytoscape);
         }
         // if (cy) this.cy = cy;
+        this.container = element;
+        this.originalContainerPosition = element.style.position;
+        this.container.style.position = 'relative';
+
         this.cy = cytoscape({ ...cyOptions(darkMode), container: element });
-        this.cy.on('position', 'node', () => {
+        this.createQuickView();
+        this.cy.on('position', 'node', (event) => {
             this.cy.edges().updateStyle();
+            if (this.quickViewNode && event.target.id() === this.quickViewNode.id()) {
+                this.updateQuickViewPosition();
+            }
         });
+        this.cy.on('pan zoom', () => this.updateQuickViewPosition());
         this.id = id;
         this.projectName = projectName;
         this.authorName = authorName;
@@ -246,6 +269,108 @@ class CoreGraph {
         });
     }
 
+    createQuickView() {
+        const quickView = document.createElement('div');
+        quickView.className = 'node-quick-view';
+        Object.assign(quickView.style, {
+            position: 'absolute',
+            display: 'none',
+            zIndex: '1000',
+            maxWidth: '260px',
+            minWidth: '150px',
+            padding: '10px 12px',
+            borderRadius: '6px',
+            boxShadow: '0 3px 12px rgba(0, 0, 0, 0.25)',
+            pointerEvents: 'none',
+            whiteSpace: 'normal',
+            overflowWrap: 'anywhere',
+            transform: 'translate(-50%, -100%)',
+            fontFamily: 'Arial, sans-serif',
+            fontSize: '12px',
+            lineHeight: '1.45',
+        });
+
+        const title = document.createElement('div');
+        Object.assign(title.style, {
+            fontWeight: '700',
+            marginBottom: '5px',
+        });
+
+        const content = document.createElement('div');
+        Object.assign(content.style, {
+            fontWeight: '400',
+        });
+
+        quickView.appendChild(title);
+        quickView.appendChild(content);
+        this.container.appendChild(quickView);
+
+        this.quickViewElement = quickView;
+        this.quickViewTitle = title;
+        this.quickViewContent = content;
+        this.updateQuickViewTheme();
+    }
+
+    updateQuickViewTheme() {
+        if (!this.quickViewElement) return;
+
+        this.quickViewElement.style.backgroundColor = this.darkMode ? '#333333' : '#ffffff';
+        this.quickViewElement.style.color = this.darkMode ? '#f5f5f5' : '#222222';
+        this.quickViewElement.style.border = this.darkMode
+            ? '1px solid #555555'
+            : '1px solid #dddddd';
+    }
+
+    showQuickView(node, pinned = false) {
+        if (!node || !node.length || !node.isNode() || node.data('type') !== 'ordin') {
+            this.hideQuickView();
+            return;
+        }
+
+        const summary = (node.data('summary') || '').trim();
+        if (!summary) {
+            this.hideQuickView();
+            return;
+        }
+
+        this.quickViewNode = node;
+        this.quickViewPinned = pinned;
+        this.quickViewTitle.textContent = node.data('label') || 'Node summary';
+        this.quickViewContent.textContent = summary;
+        this.quickViewElement.style.display = 'block';
+        this.updateQuickViewTheme();
+        this.updateQuickViewPosition();
+    }
+
+    updateQuickViewPosition() {
+        if (!this.quickViewElement || !this.quickViewNode || !this.quickViewNode.length) return;
+
+        const position = this.quickViewNode.renderedPosition();
+        this.quickViewElement.style.left = `${position.x}px`;
+        this.quickViewElement.style.top = `${position.y - 12}px`;
+    }
+
+    hideQuickView() {
+        if (this.quickViewElement) this.quickViewElement.style.display = 'none';
+        this.quickViewNode = null;
+        this.quickViewPinned = false;
+    }
+
+    removeQuickView() {
+        this.hideQuickView();
+        if (this.quickViewElement && this.quickViewElement.parentNode) {
+            this.quickViewElement.parentNode.removeChild(this.quickViewElement);
+        }
+        this.quickViewElement = null;
+        this.quickViewTitle = null;
+        this.quickViewContent = null;
+
+        if (this.container) {
+            this.container.style.position = this.originalContainerPosition;
+        }
+        this.container = null;
+    }
+
     registerEvents() {
         this.cy.on('select unselect', () => this.selectDeselectEventHandler());
         this.cy.on('grab', 'node[type = "ordin"]', (e) => {
@@ -297,8 +422,31 @@ class CoreGraph {
         this.cy.on('grabon', (evt) => (evt.target[0].data('type') !== 'bend' ? this.cy.emit('hide-bend') : 0));
         this.cy.on('freeon', (evt) => (evt.target[0].data('type') !== 'bend' ? this.cy.emit('show-bend') : 0));
 
+        this.cy.on('mouseover', 'node[type = "ordin"]', (ev) => {
+            if (!this.quickViewPinned) {
+                this.showQuickView(ev.target);
+            }
+        });
+
+        this.cy.on('mouseout', 'node[type = "ordin"]', () => {
+            if (!this.quickViewPinned) this.hideQuickView();
+        });
+
+        this.cy.on('click tap', 'node[type = "ordin"]', (ev) => {
+            this.showQuickView(ev.target, true);
+        });
+
+        this.cy.on('click tap', 'edge', () => this.hideQuickView());
+
+        this.cy.on('remove', 'node', (ev) => {
+            if (this.quickViewNode && ev.target.id() === this.quickViewNode.id()) {
+                this.hideQuickView();
+            }
+        });
+
         this.cy.on('click tap', (ev) => {
             if (ev.target === this.cy) {
+                this.hideQuickView();
                 this.cy.emit('hide-bend');
                 this.cy.$('.eh-handle').remove();
             }
@@ -354,6 +502,7 @@ class CoreGraph {
         this.darkMode = darkMode;
         const newStyle = getCytoscapeStyle(darkMode);
         this.cy.style(newStyle);
+        this.updateQuickViewTheme();
 
         // Update grid colors for dark mode
         const gridColors = darkMode ? {
@@ -376,12 +525,14 @@ class CoreGraph {
         if (!this.cy) return;
         if (this.autoSaveIntervalId !== null) clearTimeout(this.autoSaveIntervalId);
         this.autoSaveIntervalId = null;
+        this.removeQuickView();
         this.cy.destroy();
         this.cy = null;
         this.dispatcher = null;
     }
 
     reset() {
+        this.hideQuickView();
         this.resetAllComp();
         this.resetAllAction();
     }
