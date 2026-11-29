@@ -12,9 +12,19 @@ const MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024;
 const createNode = (state, setState) => {
     setState({
         type: T.Model_Open_Create_Node,
-        cb: (label, style) => {
+        cb: (label, style, summary) => {
             const message = getGraphFun(state).validiateNode(label, style, null, 'New');
-            if (message.ok) getGraphFun(state).addNode(label, style);
+
+            if (message.ok) {
+                getGraphFun(state).addNode(
+                    label,
+                    style,
+                    'ordin',
+                    undefined,
+                    { summary: summary || '' },
+                );
+            }
+
             return message;
         },
     });
@@ -23,11 +33,15 @@ const createNode = (state, setState) => {
 const editElement = (state, setState) => {
     const shouldUpdateLabel = state.eleSelectedPayload.ids.length === 1;
     const tid = new Date().getTime();
+
     if (state.eleSelectedPayload.type === 'NODE') {
+        const firstNodeId = state.eleSelectedPayload.ids[0];
+
         setState({
             type: T.Model_Open_Update_Node,
-            cb: (label, style) => {
+            cb: (label, style, summary) => {
                 const retMessage = { ok: true, err: null };
+
                 state.eleSelectedPayload.ids.forEach((id) => {
                     const message = getGraphFun(state).validiateNode(
                         shouldUpdateLabel ? label : null, style, id, 'Update',
@@ -35,18 +49,33 @@ const editElement = (state, setState) => {
                     retMessage.ok = retMessage.ok && message.ok;
                     retMessage.err = retMessage.err || message.err;
                 });
+
                 if (retMessage.ok) {
-                    state.eleSelectedPayload.ids.forEach(
-                        (id) => getGraphFun(state).updateNode(id, style, label, shouldUpdateLabel, tid),
-                    );
+                    state.eleSelectedPayload.ids.forEach((id) => {
+                        const nodeSummary = shouldUpdateLabel
+                            ? (summary || '')
+                            : (getGraphFun(state).getById(id).data('summary') || '');
+
+                        getGraphFun(state).updateNode(
+                            id,
+                            style,
+                            label,
+                            shouldUpdateLabel,
+                            nodeSummary,
+                            tid,
+                        );
+                    });
                 }
+
                 return retMessage;
             },
             labelAllowed: shouldUpdateLabel,
-            label: getGraphFun(state).getLabel(state.eleSelectedPayload.ids[0]),
-            style: getGraphFun(state).getStyle(state.eleSelectedPayload.ids[0]),
+            label: getGraphFun(state).getLabel(firstNodeId),
+            style: getGraphFun(state).getStyle(firstNodeId),
+            defaultSummary: getGraphFun(state).getById(firstNodeId).data('summary') || '',
         });
     }
+
     if (state.eleSelectedPayload.type === 'EDGE') {
         setState({
             type: T.Model_Open_Update_Edge,
@@ -102,6 +131,7 @@ const saveAsJson = (state) => {
                 label: n.label,
                 position: n.position,
                 style: n.style,
+                summary: n.summary || '',
             })),
             edges: graphJson.edges.map((e) => ({
                 id: e.id,

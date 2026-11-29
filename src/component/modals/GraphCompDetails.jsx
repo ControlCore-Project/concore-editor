@@ -14,7 +14,8 @@ const ModalComp = ({ closeModal, superState, dispatcher }) => {
     const [createHelpClicked, setCreateHelpClicked] = useState(false);
     const { modalPayload, ModelOpen } = superState;
     const {
-        cb, title, submitText, Children, defaultStyle, defaultLabel, labelAllowed, type,
+        cb, title, submitText, Children, defaultStyle, defaultLabel,
+        defaultSummary, labelAllowed, type,
     } = modalPayload;
 
     useEffect(() => {
@@ -22,16 +23,24 @@ const ModalComp = ({ closeModal, superState, dispatcher }) => {
     }, [ModelOpen]);
 
     useEffect(() => {
-        setData({ label: defaultLabel || '', style: defaultStyle });
+        setData({
+            label: defaultLabel || '',
+            style: defaultStyle,
+            summary: defaultSummary || '',
+        });
         setErrorMessage('');
-    }, [defaultLabel, defaultStyle]);
+    }, [defaultLabel, defaultStyle, defaultSummary]);
 
     const submit = (e) => {
         e.preventDefault();
-        const message = cb(data.label, data.style);
+        const message = cb(data.label, data.style, data.summary || '');
         if (message.ok) {
             setErrorMessage('');
-            setData({ label: defaultLabel || '', style: defaultStyle });
+            setData({
+                label: defaultLabel || '',
+                style: defaultStyle,
+                summary: defaultSummary || '',
+            });
             closeModal();
         } else setErrorMessage(message.err);
     };
@@ -173,4 +182,5 @@ const ModalComp = ({ closeModal, superState, dispatcher }) => {
         </ParentModal>
     );
 };
+
 export default ModalComp;
